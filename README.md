@@ -6,15 +6,15 @@ GitHub hosts the source, instructions and version history. **Code** shows the sc
 
 [Download the latest helper](https://github.com/nutiler/dandyrecruiterahk/releases/latest/download/DandyRecruiterHelper.ahk) | [Latest release](https://github.com/nutiler/dandyrecruiterahk/releases/latest) | [Version history](https://github.com/nutiler/dandyrecruiterahk/commits/main)
 
-## Version 1.1.2
+## Version 1.1.3
 
-**1.1.2**, build **2026-11-17 stable-1.1.2 step-engine**, improves copying, rapid-tap timing and recovery while keeping the simple six-tap workflow. Mouse movement does not pause it, ordinary gaps do not trigger an idle timeout, and no screen pixels or input strip are required. Use **DandyRecruiter 1.4.0 or later** from [CurseForge](https://www.curseforge.com/wow/addons/dandyrecruiter) for the matching workflow described below.
+**1.1.3**, build **2026-11-30 stable-1.1.3 announcement-flow input-guard status-panel**, adds the six-step announcement workflow and a dark floating panel and status tooltip. Use **DandyRecruiter 1.6.2 or later** for ads. The scan and invite workflow still supports **DandyRecruiter 1.4.0 or later**. [DandyRecruiter on CurseForge](https://www.curseforge.com/wow/addons/dandyrecruiter)
 
 ## Setup
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/). AutoHotkey v1 is incompatible.
 2. Install DandyRecruiter, use a character with guild invite permission and save an enabled recruitment message.
-3. Exit older helper copies using their tray menu, then run **DandyRecruiterHelper.ahk**. Check for **step-engine** in its tray tooltip. Editing the file does not update a running copy.
+3. Exit older helper copies using their tray menu, then run **DandyRecruiterHelper.ahk**. Check for **stable-1.1.3 announcement-flow** in its tray tooltip. Editing the file does not update a running copy.
 4. In Setup, choose a **Step key** and **WoW Recruit next key**, then Save. Defaults are Up/F8. For a one-button keypad sending Left, choose **Left/F8**. Existing saved choices are preserved.
 5. The addon normally supplies F8. If choosing another action key, assign that same key under **Key Bindings > Dandy Suite > DandyRecruiter > Recruit next**. No action-bar macro is needed.
 6. Focus WoW, close unfinished chat/copy input and press Ctrl+Alt+your step key once. For Left, use **Ctrl+Alt+Left**. Release the full chord, then tap the step key about once a second.
@@ -25,7 +25,7 @@ The helper detects Forever installations on different drives and sends nothing t
 
 | Tap | Action |
 | --- | --- |
-| 1 | Request Recruit next, or prepare the addon's next due scan |
+| 1 | Request Recruit next, or prepare the next due scan or announcement |
 | 2 | Copy the highlighted command |
 | 3 | Finish copying |
 | 4 | Open native WoW chat |
@@ -40,11 +40,13 @@ The same cycle handles validated `/ginvite`, `/who`, and exactly `/reload` when 
 
 In the addon's Inviter, check **Include scans between invites** to offer due searches between invitation cycles and during the preventive invite cooldown. Zero freshly Ready players includes scans automatically, even with Older candidates remaining. A submitted scan gives a freshly Ready recruit the following turn; pending replies and scan delays still permit eligible invitations. The addon chooses the command, while every copy/chat phase and final send still needs your separate tap.
 
+For ads, open the Inviter and enable **Include announcements (AHK)**. Let the helper copy the selected line. **Manual copy** gives you the plain command for pasting by hand. Preview the destination and text before the final tap. If the saved ad or its destination changes mid-cycle, close the unfinished copy or chat and start a fresh step.
+
 ## Mouse and interruptions
 
 Mouse movement does not pause the helper. Step taps while a main mouse button is held are ignored. Releasing ordinary mouse input silently discards an unfinished cycle without sending any key; the next step requests a fresh command. It does not leave a mouse STOPPED state or require re-arming just because the mouse was used. Floating-button clicks keep their normal step behavior.
 
-There is no idle timeout between taps. A clean or partially completed sequence waits for the next press. Keep the expected copy/chat input focused while advancing it. After a mouse interruption, close any unfinished native chat before starting fresh if it remains open. The addon can reselect its own current copy command on F8 without whispering another player.
+There is no idle timeout between taps. A clean or partially completed sequence waits for the next press. Keep the expected copy/chat input focused while advancing it. After a mouse interruption, close any unfinished native chat before starting fresh if it remains open. The addon can reselect its own current copy command on F8 without whispering another player. A separate press of the WoW Recruit next key during a helper cycle stops the remaining helper steps. Close unfinished input and re-arm.
 
 A missing or empty copy returns to step one and stays armed: the next tap requests a fresh action. Temporary clipboard read failures retry without sending another copy key. Old clipboard text never authorizes a command or waiting step.
 

@@ -2,9 +2,11 @@
 #SingleInstance Force
 #MaxThreadsPerHotkey 1
 
-; DandyRecruiterAHK 1.1.2 - optional Windows helper for DandyRecruiter.
+; DandyRecruiterAHK 1.1.3 - optional Windows helper for DandyRecruiter.
 ; Copyright (c) 2026 Dandy. All rights reserved.
-; Stable helper for DandyRecruiter 1.4.0 or later on WoW Forever.
+; Stable Windows companion for the separately installed addon.
+; Existing invite/scan/reload steps support DandyRecruiter 1.4.0 or later.
+; Optional announcement steps require the matching announcement-workflow addon.
 ; The addon owns eligibility and preventive pacing; this helper has no limiter.
 ; Prior tagged helper versions remain available on GitHub.
 ; Source and version history: https://github.com/nutiler/dandyrecruiterahk
@@ -40,6 +42,8 @@
 ; Mouse movement does not affect steps. Taps while a main mouse button is held
 ; send nothing. Releasing ordinary mouse input discards an unfinished cycle
 ; without sending keys; the next physical tap starts at Recruit next.
+; Pressing the WoW Recruit next key separately during a helper cycle stops the
+; remaining helper input. Close unfinished WoW input, then re-arm.
 ; Close any unfinished native chat/copy input before starting that fresh cycle.
 ; The addon owns recruitment pacing and its cooldown display. This helper
 ; shows final invite attempts per armed client, not confirmed invitations.
@@ -49,6 +53,12 @@
 ; When stopped, clear unfinished game input before clicking the floating
 ; button to re-arm. Re-arming itself sends no game action.
 ; The addon supplies the highlighted /ginvite First Last, /who or exact /reload command.
+; Opt-in announcement copies have a scoped fresh marker. Only this helper
+; removes that marker before pasting the native channel command. Plain public
+; chat commands are never accepted from the clipboard. Start with Recruit next
+; and let the helper copy the selected line. Manual copy is for pasting by hand.
+; Announcement copies expire after two minutes, and finished tokens cannot
+; replay through a wait.
 ; Older addon builds without keyboard /who fallback need Scan next/Wingman
 ; to obtain Ready players first. Native server/addon cooldowns still apply.
 ; Exit from the tray menu to stop. Setup saves controls for this
@@ -56,7 +66,7 @@
 ; This optional helper is not required by the addon. Its separate taps are
 ; not a guarantee of approval by Blizzard or CurseForge.
 
-helperBuild := "2026-11-17 stable-1.1.2 step-engine"
+helperBuild := "2026-11-30 stable-1.1.3 announcement-flow input-guard status-panel"
 settings := {stepKey: "Up", actionKey: "F8"}
 inviteMacroKey := "{F8}"
 foreverExe := ""
@@ -69,6 +79,7 @@ clickRearm := false
 clickIgnored := false
 clickPanel := 0
 clickPanelButton := 0
+clickPanelHeading := 0
 clickPanelStatus := 0
 clickPanelState := 0
 clickPanelVisible := false
@@ -138,7 +149,8 @@ HotkeyPlan(config) {
         {context: "click", predicate: CanMarkClick, key: "$*LButton", callback: MarkClickDown},
         {context: "click-release", predicate: HasClickPress, key: "$*LButton Up", callback: ReleaseClick},
         {context: "armed", predicate: InArmedWindow, key: "~$*LButton", callback: InterruptForMouse},
-        {context: "armed", predicate: InArmedWindow, key: "~$*RButton", callback: InterruptForMouse}
+        {context: "armed", predicate: InArmedWindow, key: "~$*RButton", callback: InterruptForMouse},
+        {context: "armed", predicate: InArmedWindow, key: "~$*" checked.actionKey, callback: InterruptForAction}
     ]
 }
 
@@ -358,34 +370,74 @@ ClickPanelLabel(state) {
         return "Finish waiting step"
     labels := ["1/6  Recruit next", "2/6  Copy command", "3/6  Done copying",
         "4/6  Open chat", "5/6  Paste command", state.commandKind == "scan" ? "6/6  Send scan"
-            : state.commandKind == "reload" ? "6/6  Reload UI" : "6/6  Send invite"]
+            : state.commandKind == "reload" ? "6/6  Reload UI"
+            : state.commandKind == "announcement" ? "6/6  Post ad" : "6/6  Send invite"]
     return labels[state.step]
 }
 
+ShowStatusTip(text) {
+    tip := ToolTip(text)
+    if !tip
+        return
+    try {
+        ; Apply colors to this script's tooltip. The OS still positions it and owns its input.
+        if DllCall("UxTheme\SetWindowTheme", "Ptr", tip, "WStr", "", "WStr", "", "Int") != 0
+            return
+        margins := Buffer(16, 0)
+        horizontal := Round(12 * A_ScreenDPI / 96), vertical := Round(8 * A_ScreenDPI / 96)
+        NumPut("Int", horizontal, "Int", vertical, "Int", horizontal, "Int", vertical, margins)
+        title := "DandyRecruiter"
+        SendMessage(0x413, 0x2B2118, 0, , tip) ; TTM_SETTIPBKCOLOR
+        SendMessage(0x414, 0xF4EFE9, 0, , tip) ; TTM_SETTIPTEXTCOLOR
+        SendMessage(0x418, 0, Round(350 * A_ScreenDPI / 96), , tip) ; TTM_SETMAXTIPWIDTH
+        SendMessage(0x41A, 0, margins.Ptr, , tip) ; TTM_SETMARGIN
+        SendMessage(0x421, 0, StrPtr(title), , tip) ; TTM_SETTITLEW
+        SendMessage(0x41D, 0, 0, , tip) ; TTM_UPDATE
+    }
+}
+
 PresentStep(state, text) {
-    global clickPanel, clickPanelButton, clickPanelStatus, clickPanelState, clickPanelVisible, clickPanelEnabled
+    global clickPanel, clickPanelButton, clickPanelHeading, clickPanelStatus, clickPanelState, clickPanelVisible, clickPanelEnabled
     if !IsCurrent(state)
         return
     if !clickPanelEnabled {
-        ToolTip(text)
+        ShowStatusTip(text)
         return
     }
     try {
         if !IsObject(clickPanel) {
             ; Keep WoW's native text input focused while the helper is clicked.
             clickPanel := Gui("+AlwaysOnTop +ToolWindow +E0x08000000 -MinimizeBox -MaximizeBox", "DandyRecruiter")
-            clickPanel.SetFont("s10", "Segoe UI")
-            clickPanelButton := clickPanel.AddButton("w270 h48 -Tabstop", "")
-            clickPanelStatus := clickPanel.AddText("xm y+8 w270 r9", "")
+            clickPanel.BackColor := "18212B"
+            try {
+                ; Windows 11 can match the native title bar to the panel.
+                DllCall("Dwmapi\DwmSetWindowAttribute", "Ptr", clickPanel.Hwnd, "UInt", 35, "UInt*", 0x2B2118, "UInt", 4, "Int")
+                DllCall("Dwmapi\DwmSetWindowAttribute", "Ptr", clickPanel.Hwnd, "UInt", 36, "UInt*", 0xF4EFE9, "UInt", 4, "Int")
+            }
+            clickPanel.MarginX := 14
+            clickPanel.MarginY := 12
+            clickPanel.SetFont("s11 Bold", "Segoe UI")
+            clickPanelHeading := clickPanel.AddText("w298 r1 BackgroundTrans", "")
+            clickPanel.SetFont("s10 Norm cE9EFF4", "Segoe UI")
+            clickPanelStatus := clickPanel.AddText("xm y+6 w298 r8 BackgroundTrans", "")
+            clickPanel.SetFont("s10 Bold c202731", "Segoe UI")
+            clickPanelButton := clickPanel.AddButton("xm y+10 w298 h36 -Tabstop", "")
             clickPanel.OnEvent("Close", HideClickPanelNotice)
             ; Raw physical Down/Up handlers own stepping. No GUI Click callback
             ; can advance the same physical release a second time.
         }
-        clickPanelButton.Text := ClickPanelLabel(state)
-        clickPanelStatus.Text := text
+        action := ClickPanelLabel(state)
+        heading := state.halted ? "Stopped" : action == "Release mouse buttons" ? "Paused"
+            : state.recoverFocus ? "Waiting" : "Ready"
+        if clickPanelHeading.Text != heading {
+            clickPanelHeading.SetFont("c" (state.halted ? "FFA498" : heading == "Ready" ? "9FDCA8" : "FFD18A"))
+            clickPanelHeading.Text := heading
+        }
+        clickPanelButton.Text := action
+        clickPanelStatus.Text := state.halted && InStr(text, "STOPPED: ", true) == 1 ? SubStr(text, 10) : text
         if !clickPanelVisible || !IsObject(clickPanelState) || clickPanelState != state {
             clickPanel.Show("Hide AutoSize")
-            WinGetPos(, , &panelWidth, &panelHeight, "ahk_id " clickPanel.Hwnd)
+            WinGetPos(, , &panelWidth, &panelHeight, clickPanel.Hwnd)
             WinGetClientPos(&x, &y, &width, &height, "ahk_id " state.window)
             clickPanel.Show("NA x" (x + Max(0, width - panelWidth - 20)) " y" (y + Max(0, height - panelHeight - 20)))
         }
@@ -400,8 +452,9 @@ PresentStep(state, text) {
             try clickPanel.Destroy()
         clickPanel := 0
         clickPanelButton := 0
+        clickPanelHeading := 0
         clickPanelStatus := 0
-        ToolTip(text)
+        ShowStatusTip(text)
     }
 }
 
@@ -645,10 +698,13 @@ CanSend(state) => IsCurrent(state) && !state.halted && !state.paused && !state.m
 
 ResetCommandPhase(state, keepReadyAt := false) {
     changed := state.step != 1 || state.copied != "" || state.commandKind != ""
-        || state.recoverFocus || state.waitingStatus
+        || state.recoverFocus || state.waitingStatus || (state.HasOwnProp("announcementCopy") && state.announcementCopy != "")
     state.step := 1
     state.copied := ""
     state.commandKind := ""
+    state.announcementCopy := ""
+    state.announcementId := ""
+    state.announcementReadAt := 0
     state.recoverFocus := false
     state.waitingStatus := false
     state.restartPending := false
@@ -720,6 +776,16 @@ InterruptForMouse(hotkey := "", *) {
     ShowStep(state)
 }
 
+InterruptForAction(*) {
+    state := ActiveCycle()
+    if !IsObject(state) || !IsCurrent(state) || state.halted
+        return
+    if state.step != 1 || state.busy || state.recoverFocus {
+        ; The native key passes through. The hook ignores this helper's own SendEvent.
+        HaltCycle(state, "Recruit next was pressed separately during a helper cycle.")
+    }
+}
+
 ReconcileMouse(state) {
     if !OwnsCycle(state)
         return false
@@ -786,6 +852,8 @@ ToggleCycle(*) {
         state := {
             window: hwnd, pid: WinGetPID("ahk_id " hwnd), step: 1,
             busy: false, copied: "", commandKind: "", paused: false, recoverFocus: false, waitingStatus: false,
+            announcementCopy: "", announcementId: "", announcementReadAt: 0,
+            announcementUsed: Map(), announcementOrder: [],
             mousePaused: false, mouseReset: false, mouseUnsafe: false,
             halted: false, haltReason: "",
             inviteAttempts: 0, lastStepAt: A_TickCount, readyAt: 0, restartPending: false, sendingStep: 0, foreground: true
@@ -998,6 +1066,26 @@ Advance(state) {
     }
     if !WaitForInput(state)
         return
+    if state.commandKind == "announcement" {
+        native := "", expired := false, id := ""
+        kind := state.HasOwnProp("announcementCopy") ? CommandKind(state.announcementCopy, &native, &expired, &id) : ""
+        expired := expired || !state.HasOwnProp("announcementReadAt") || A_TickCount < state.announcementReadAt
+            || A_TickCount - state.announcementReadAt > 120000
+        used := state.HasOwnProp("announcementUsed") && state.announcementUsed.Has(id)
+        if expired || used {
+            if state.step >= 5
+                HaltCycle(state, "The announcement expired or was already finished while chat input could be open.")
+            else {
+                ResetCommandPhase(state)
+                ShowStep(state, "The announcement was retired. The next tap requests a fresh action; no cleanup key was sent.")
+            }
+            return
+        }
+        if kind != "announcement" || native != state.copied || !state.HasOwnProp("announcementId") || id != state.announcementId {
+            HaltCycle(state, "The owned announcement copy changed. No further input was sent.")
+            return
+        }
+    }
     if state.recoverFocus && !state.waitingStatus {
         HaltCycle(state, "The current input focus could not be confirmed.")
         return
@@ -1024,25 +1112,38 @@ Advance(state) {
                 return
             copyResult := ReadNewCommand(state, beforeCopy)
             if copyResult != "copied" {
-                if CanSend(state) && (copyResult == "invalid" || copyResult == "timeout" || copyResult == "empty" || copyResult == "waiting") {
-                    if copyResult == "timeout" || copyResult == "empty" {
+                if !CanSend(state)
+                    return
+                switch copyResult {
+                    case "timeout", "empty", "retired":
                         ResetCommandPhase(state)
-                        ShowStep(state, "No fresh copy yet. Tap again to request a fresh action. No command was pasted or sent.")
-                        return
-                    }
-                    if copyResult == "invalid" {
-                        HaltCycle(state, "Copied text was not an invite, scan, reload or owned waiting status.")
-                        return
-                    }
-                    ResetCommandPhase(state, true)
-                    state.recoverFocus := true
-                    state.waitingStatus := true
-                    ShowStep(state, "The addon is waiting. Finish this input step with Escape, then retry when ready.")
+                        ShowStep(state, copyResult == "retired"
+                            ? "The announcement expired or was already finished. Tap again for a fresh action; nothing was pasted or sent."
+                            : "No fresh copy yet. Tap again to request a fresh action. No command was pasted or sent.")
+                    case "plain-announcement":
+                        HaltCycle(state, "Copied a plain chat command. For helper ads, start with Recruit next and skip Manual copy.")
+                    case "invalid-announcement":
+                        HaltCycle(state, "The announcement copy could not be read. Use the matching Dev addon and start a fresh Recruit next step.")
+                    case "invalid":
+                        HaltCycle(state, "Copied text was not an invite, scan, reload, owned announcement or waiting status.")
+                    case "waiting":
+                        ResetCommandPhase(state, true)
+                        state.recoverFocus := true
+                        state.waitingStatus := true
+                        ShowStep(state, "The addon is waiting. Finish this input step with Escape, then retry when ready.")
                 }
                 return
             }
         case 3, 4, 6:
             inviteAttempt := state.step == 6 && state.commandKind == "invite"
+            if state.step == 6 && state.commandKind == "announcement" {
+                ; Retire before the OS boundary: an uncertain final key may
+                ; never reuse this token, and is not proof that an ad sent.
+                state.announcementUsed[state.announcementId] := true
+                state.announcementOrder.Push(state.announcementId)
+                if state.announcementOrder.Length > 500
+                    state.announcementUsed.Delete(state.announcementOrder.RemoveAt(1))
+            }
             if !SendStepInput(state, "{Enter}")
                 return
             if inviteAttempt
@@ -1073,7 +1174,35 @@ ReadClipboardSnapshot() {
     return sequence == ClipboardSequence() ? {sequence: sequence, text: text} : false
 }
 
-CommandKind(text) {
+CommandKind(text, &nativeCommand := "", &expired := false, &announcementId := "") {
+    nativeCommand := "", expired := false, announcementId := ""
+    if InStr(text, "DandyRecruiter announcement ") == 1 {
+        ; Explicit Unicode15 format ranges match the addon even when the
+        ; installed AHK regular-expression tables use an older Unicode set.
+        formatPattern := "[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\x{AD}\x{600}-\x{605}\x{61C}\x{6DD}\x{70F}\x{890}-\x{891}\x{8E2}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{206F}\x{FEFF}\x{FFF9}-\x{FFFB}\x{110BD}\x{110CD}\x{13430}-\x{1343F}\x{1BCA0}-\x{1BCA3}\x{1D173}-\x{1D17A}\x{E0001}\x{E0020}-\x{E007F}]"
+        if StrPut(text, "UTF-8") - 1 > 384 || RegExMatch(text, formatPattern)
+            return ""
+        if !RegExMatch(text, '\ADandyRecruiter announcement v1:([1-9][0-9]{0,11}):([1-9][0-9]{0,11})\|(/([1-9][0-9]{0,9}|guild|say|yell) (.+))\z', &advert)
+            return ""
+        destination := advert[4], payload := advert[5]
+        if RegExMatch(destination, "\A[0-9]+\z") && Integer(destination) > 2147483647
+            return ""
+        if StrPut(advert[3], "UTF-8") - 1 > 255 || StrPut(payload, "UTF-8") - 1 > 255
+            || !RegExMatch(payload, "\S") || InStr(payload, "|") || RegExMatch(payload, "\A[\s\p{Zs}]*/")
+            return ""
+        try currentEpoch := DateDiff(A_NowUTC, "19700101000000", "Seconds")
+        catch {
+            expired := true
+            return ""
+        }
+        if currentEpoch - Integer(advert[1]) > 120 || Integer(advert[1]) - currentEpoch > 30 {
+            expired := true
+            return ""
+        }
+        nativeCommand := advert[3]
+        announcementId := advert[1] ":" advert[2]
+        return "announcement"
+    }
     if text == "/reload"
         return "reload"
     if StrLen(text) > 235 || RegExMatch(text, "[\x00-\x1F\x7F]")
@@ -1111,10 +1240,29 @@ ReadNewCommand(state, beforeCopy) {
                     return "waiting"
                 if text == ""
                     return "empty"
-                kind := CommandKind(text)
-                if kind == ""
+                native := "", expired := false, id := ""
+                kind := CommandKind(text, &native, &expired, &id)
+                if expired
+                    return "retired"
+                if kind == "" {
+                    if InStr(text, "DandyRecruiter announcement ") == 1
+                        return "invalid-announcement"
+                    if RegExMatch(text, "i)\A/(?:[1-9][0-9]{0,9}|g|guild|s|say|y|yell) ")
+                        return "plain-announcement"
                     return "invalid"
-                state.copied := text
+                }
+                if kind == "announcement" {
+                    if !state.HasOwnProp("announcementUsed") {
+                        state.announcementUsed := Map()
+                        state.announcementOrder := []
+                    }
+                    if state.announcementUsed.Has(id)
+                        return "retired"
+                    state.announcementCopy := text
+                    state.announcementId := id
+                    state.announcementReadAt := A_TickCount
+                }
+                state.copied := native != "" ? native : text
                 state.commandKind := kind
                 return "copied"
             }
@@ -1126,6 +1274,14 @@ ReadNewCommand(state, beforeCopy) {
 
 PasteCommand(state) {
     kind := CommandKind(state.copied)
+    if state.commandKind == "announcement" {
+        native := "", expired := false, id := ""
+        ownedKind := state.HasOwnProp("announcementCopy") ? CommandKind(state.announcementCopy, &native, &expired, &id) : ""
+        if ownedKind != "announcement" || expired || native != state.copied || !state.HasOwnProp("announcementId")
+            || id != state.announcementId || !state.HasOwnProp("announcementUsed") || state.announcementUsed.Has(id)
+            return false
+        kind := "announcement"
+    }
     if kind == "" || !(kind == state.commandKind)
         return false
     snapshot := ReadClipboardSnapshot()
@@ -1157,7 +1313,7 @@ ShowStep(state, note := "") {
     if !IsCurrent(state)
         return
     if state.halted {
-        PresentStep(state, "STOPPED: " state.haltReason "`nClose unfinished WoW chat/copy input yourself.`nThen click to re-arm or press " ArmLabel() ".`nInvite attempts: " state.inviteAttempts "`nThe attempt count is retained. Escape only closes WoW input.")
+        PresentStep(state, "STOPPED: " state.haltReason "`nClose unfinished WoW chat/copy input yourself.`nRe-arm with " ArmLabel() " or the helper button.`nInvite attempts: " state.inviteAttempts "`nEscape only closes WoW input.")
         return
     }
     if state.mousePaused || (MouseButtonsDown() && !IsOwnedClickHold(state)) {
@@ -1175,8 +1331,8 @@ ShowStep(state, note := "") {
         return
     }
     labels := [
-        "Recruit next or prepare scan (" settings.actionKey ")",
-        "Copy the highlighted invite, scan or reload command",
+        "Recruit next, scan or due announcement (" settings.actionKey ")",
+        "Copy the highlighted invite, scan, reload or owned announcement",
         "Finish copying (panel stays open)",
         "Open WoW chat",
         "Paste the copied command",

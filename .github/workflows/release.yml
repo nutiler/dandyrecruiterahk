@@ -8,7 +8,7 @@ name: Publish reviewed AHK release
 permissions: {}
 
 concurrency:
-  group: dandyrecruiterahk-v1.1.2
+  group: dandyrecruiterahk-v1.1.3
   cancel-in-progress: false
 
 jobs:
@@ -38,14 +38,14 @@ jobs:
           import urllib.request
 
           repo = "nutiler/dandyrecruiterahk"
-          version = "1.1.2"
+          version = "1.1.3"
           tag = "v" + version
           filename = "DandyRecruiterHelper.ahk"
-          expected = "4d00022810d37b1d49b025914cb59852949e7ba1b3fb8700ed85105eb12ea442"
+          expected = "d6326730e25e2acac686c666874349798120705745fc3837c9355ea9b8b56d44"
           commit = os.environ["RELEASE_COMMIT"]
           token = os.environ["GH_TOKEN"]
           assert re.fullmatch(r"[0-9a-f]{40}", commit), "Invalid commit"
-          assert re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version), "Stable version required"
+          assert re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.[0-9]", version), "Stable version required"
           assert re.fullmatch(r"[0-9a-f]{64}", expected), "Reviewed script hash required"
 
           def api(path, method="GET", payload=None, binary=False):
@@ -94,17 +94,17 @@ jobs:
           notes = "\n".join([
               "Download **DandyRecruiterHelper.ahk** under **Assets** below. No source-code ZIP is needed.",
               "",
-              "Stable 1.1.2 refactors the six-tap step engine for more reliable copying, rapid-tap timing and recovery. One script includes the floating button and keyboard controls; run one helper at a time. There is no idle timeout or helper invite limiter, and no screen pixels or input strip are required.",
+              "Stable 1.1.3 adds opt-in ads and a dark status panel and tooltip. Run one helper at a time. There is no idle timeout or helper invite limiter, and no screen pixels or input strip are required.",
               "",
-              "Use DandyRecruiter 1.4.0 or later from CurseForge for the matching scan/invite workflow. The addon owns candidates, messages, contact protection, preventive pacing and native-error recovery. This helper has no independent invite limiter or pause checkbox.",
+              "Use DandyRecruiter 1.6.2 or later from CurseForge for ads. Use DandyRecruiter 1.4.0 or later for the matching scan/invite workflow. The addon owns candidates, messages, contact protection, preventive pacing and native-error recovery. This helper has no independent invite limiter or pause checkbox.",
               "",
-              "Changes in 1.1.2:",
-              "- Missing or empty copies return to an armed fresh-action retry without re-arming.",
-              "- Temporary clipboard read failures retry without sending extra copy keys; stale text is never reused.",
-              "- Brief UI settling keeps rapid taps from racing field preparation and native chat closure.",
-              "- Pre-chat focus changes retire old copy/WAIT work; potentially open chat stops with a cleanup reason.",
-              "- Windows input errors retain the client, reason and attempt count. Already injected final Enter keeps its count without a sticky stop.",
-              "- Returning focus shows a stopped reason even with the floating button hidden. Reload has its own final-button label.",
+              "Changes in 1.1.3:",
+              "- Run due ads with the same six separate steps. Enable Include announcements (AHK) in the Inviter to opt in.",
+              "- Read Ready, Waiting, Paused and Stopped states in a dark panel. The final ad button says Post ad.",
+              "- A separate press of the Recruit next key interrupts a partial helper cycle before it can reuse old input.",
+              "- Plain ad copies and incompatible ad headers explain how to restart the correct copy step.",
+              "",
+              "Let the helper copy the selected announcement. Manual copy is for pasting by hand. If its destination changes after copying, discard the unfinished chat line and start fresh.",
               "",
               "Optional Windows helper for the separately installed DandyRecruiter addon in WoW Forever. Requires AutoHotkey v2.",
               "",
