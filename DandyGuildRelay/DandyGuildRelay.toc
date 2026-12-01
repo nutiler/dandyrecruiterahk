@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: |cff78d66bDandy|r Guild Relay
+## Notes: Provides an optional live feed for the Dandy Guild Relay companion.
+## Category: Dandy Suite
+## Group: DandyGuildRelay
+## IconTexture: Interface\Icons\INV_Misc_Flower_02
+## Version: 0.1.0
+
+modules/shared/ChatMessages.lua
+modules/interface/LiveRelay.lua
+DandyGuildRelay.lua

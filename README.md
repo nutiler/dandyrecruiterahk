@@ -1,20 +1,28 @@
-# DandyRecruiterAHK
+# DandyRecruiter Apps
 
-A small optional Windows helper for DandyRecruiter in WoW Forever. Tap one key or the floating button to advance the normal copy-and-chat steps. The addon handles scanning, candidates, messages, contact protection and cooldowns.
+Optional Windows tools for WoW Forever. The DandyRecruiter helper advances the addon's normal copy-and-chat steps with a key or floating button. The Guild Discord Relay forwards new in-game guild chat to a Discord channel.
 
-GitHub hosts the source, instructions and version history. **Code** shows the script; **Releases** provides downloadable `.ahk` files. Install AutoHotkey v2 separately. The addon works without this helper.
+[Download the standalone AHK helper](https://github.com/nutiler/dandyrecruiterapps/releases/latest/download/DandyRecruiterHelper.ahk) | [Download the Guild Discord Relay ZIP](https://github.com/nutiler/dandyrecruiterapps/releases/download/v1.1.4/DandyRecruiter-Guild-Relay-1.1.4.zip) | [Latest release](https://github.com/nutiler/dandyrecruiterapps/releases/latest)
 
-[Download the latest helper](https://github.com/nutiler/dandyrecruiterahk/releases/latest/download/DandyRecruiterHelper.ahk) | [Latest release](https://github.com/nutiler/dandyrecruiterahk/releases/latest) | [Version history](https://github.com/nutiler/dandyrecruiterahk/commits/main)
+## Version 1.1.4
 
-## Version 1.1.3
+**1.1.4** adds the optional **Guild Discord Relay** preview to the helper's tray menu. The recruitment workflow still uses six separate taps. Use **DandyRecruiter 1.6.2 or later** for ads and **1.4.0 or later** for scans and invites. [DandyRecruiter on CurseForge](https://www.curseforge.com/wow/addons/dandyrecruiter)
 
-**1.1.3**, build **2026-11-30 stable-1.1.3 announcement-flow input-guard status-panel**, adds the six-step announcement workflow and a dark floating panel and status tooltip. Use **DandyRecruiter 1.6.2 or later** for ads. The scan and invite workflow still supports **DandyRecruiter 1.4.0 or later**. [DandyRecruiter on CurseForge](https://www.curseforge.com/wow/addons/dandyrecruiter)
+## Guild Discord Relay
+
+1. Extract the ZIP. Copy the included **DandyGuildRelay** folder into WoW's `_forever_/Interface/AddOns` folder. Restart WoW and enable **DandyGuildRelay** on the relay character. If you already use **DandyGuildRelayDev**, disable it on that character.
+2. Install [AutoHotkey v2](https://www.autohotkey.com/) and [Python 3.10 or later](https://www.python.org/downloads/windows/) with Tcl/Tk. Keep the scripts together in **DandyRecruiterHelper**. Start **DandyRecruiterHelper.ahk** and select **Guild Discord Relay** from its tray menu while WoW is open.
+3. In WoW, log in on the character that should relay your guild chat and run `/dandyguildrelay live`. Enter the character and guild names in the relay window as they appear in WoW.
+4. In Discord, use **Copy Channel Link** on the destination channel. Create an incoming webhook in that channel's **Integrations** settings. Paste the channel link and webhook URL into their respective fields. The relay keeps the webhook URL in memory for the current run.
+5. Select **Start relay**, then return to WoW. Keep WoW in the foreground with the relay panel visible. To finish, select **Stop** in the relay window and run `/dandyguildrelay live` again to turn off the panel in WoW.
+
+The relay sends new guild lines after it connects, groups consecutive lines from each speaker, and uses class colors and Horde icons. Expect gaps while the game is in the background or WoW restricts chat access. You can keep WoW's built-in link for Discord messages coming into the game. If the built-in link also starts forwarding guild messages to Discord, stop the relay to avoid duplicate posts.
 
 ## Setup
 
 1. Install [AutoHotkey v2](https://www.autohotkey.com/). AutoHotkey v1 is incompatible.
 2. Install DandyRecruiter, use a character with guild invite permission and save an enabled recruitment message.
-3. Exit older helper copies using their tray menu, then run **DandyRecruiterHelper.ahk**. Check for **stable-1.1.3 announcement-flow** in its tray tooltip. Editing the file does not update a running copy.
+3. Exit older helper copies using their tray menu, then run **DandyRecruiterHelper.ahk**. Check for **stable-1.1.4** in its tray tooltip. Editing the file does not update a running copy.
 4. In Setup, choose a **Step key** and **WoW Recruit next key**, then Save. Defaults are Up/F8. For a one-button keypad sending Left, choose **Left/F8**. Existing saved choices are preserved.
 5. The addon normally supplies F8. If choosing another action key, assign that same key under **Key Bindings > Dandy Suite > DandyRecruiter > Recruit next**. No action-bar macro is needed.
 6. Focus WoW, close unfinished chat/copy input and press Ctrl+Alt+your step key once. For Left, use **Ctrl+Alt+Left**. Release the full chord, then tap the step key about once a second.

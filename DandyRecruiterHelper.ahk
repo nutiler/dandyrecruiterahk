@@ -2,14 +2,14 @@
 #SingleInstance Force
 #MaxThreadsPerHotkey 1
 
-; DandyRecruiterAHK 1.1.3 - optional Windows helper for DandyRecruiter.
+; DandyRecruiterAHK 1.1.4 - optional Windows helper for DandyRecruiter.
 ; Copyright (c) 2026 Dandy. All rights reserved.
 ; Stable Windows companion for the separately installed addon.
 ; Existing invite/scan/reload steps support DandyRecruiter 1.4.0 or later.
 ; Optional announcement steps require the matching announcement-workflow addon.
 ; The addon owns eligibility and preventive pacing; this helper has no limiter.
 ; Prior tagged helper versions remain available on GitHub.
-; Source and version history: https://github.com/nutiler/dandyrecruiterahk
+; Source and version history: https://github.com/nutiler/dandyrecruiterapps
 ;
 ; EASY SETUP
 ; 1. Install AutoHotkey v2 from https://www.autohotkey.com/.
@@ -66,7 +66,7 @@
 ; This optional helper is not required by the addon. Its separate taps are
 ; not a guarantee of approval by Blizzard or CurseForge.
 
-helperBuild := "2026-11-30 stable-1.1.3 announcement-flow input-guard status-panel"
+helperBuild := "2026-11-30 stable-1.1.4 announcement-flow input-guard status-panel guild-relay"
 settings := {stepKey: "Up", actionKey: "F8"}
 inviteMacroKey := "{F8}"
 foreverExe := ""
@@ -302,10 +302,124 @@ InitializeHelper() {
     A_TrayMenu.Add("Show click button", ToggleClickPanel)
     A_TrayMenu.Check("Show click button")
     A_TrayMenu.Add("Disarm all clients", DisarmAllNotice)
+    A_TrayMenu.Add("Guild Discord Relay...", OpenGuildDiscordRelay)
     A_TrayMenu.Add()
     A_TrayMenu.Add("Exit", ExitHelper)
     if loaded.setup
         ShowSetup(loaded.notice)
+}
+
+OpenGuildDiscordRelay(*) {
+    static workerPid := 0
+    title := "DandyRecruiter Guild Discord Relay"
+    relayWindow := WinExist(title " ahk_class TkTopLevel")
+    if relayWindow {
+        try {
+            WinActivate("ahk_id " relayWindow)
+            return
+        }
+    }
+    if workerPid && ProcessExist(workerPid) {
+        MsgBox("The relay is already running. Open its existing window or wait for it to finish starting.", title, "Iconi")
+        return
+    }
+    worker := A_ScriptDir "\guild_relay_app.py"
+    if !FileExist(worker) {
+        MsgBox("Keep guild_relay_app.py next to this helper from the Guild Discord Relay ZIP.", title, "Icon!")
+        return
+    }
+    try wowWindow := GuildRelayWoWWindow()
+    catch ValueError as problem {
+        MsgBox(problem.Message, title, "Icon!")
+        return
+    }
+    python := FindGuildRelayPython()
+    if !IsObject(python) {
+        MsgBox("Install Python 3.10 or later with Tkinter, then open the relay from the tray again.", title, "Icon!")
+        return
+    }
+    ; Pass only the local window and helper process IDs. The relay owns its
+    ; configuration, credential prompt, and lifetime independently of recruiting.
+    helperPid := DllCall("GetCurrentProcessId", "UInt")
+    command := '"' python.path '"' python.flags ' "' worker '" --wow-hwnd ' wowWindow ' --helper-pid ' helperPid
+    try Run(command, A_ScriptDir, "", &workerPid)
+    catch {
+        workerPid := 0
+        MsgBox("The relay could not start. Check that Python 3.10 or later with Tkinter is installed.", title, "Icon!")
+    }
+}
+
+GuildRelayWoWWindow() {
+    active := WinActive("A")
+    if IsForeverWindow(active)
+        return active
+    found := 0
+    for _, window in WinGetList() {
+        if !IsForeverWindow(window)
+            continue
+        if found
+            throw ValueError("More than one WoW Forever window is open. Focus the relay client or leave only that client open, then try again.")
+        found := window
+    }
+    if !found
+        throw ValueError("Open WoW Forever and log into the relay character before opening the relay.")
+    return found
+}
+
+FindGuildRelayPython() {
+    localFolder := EnvGet("LOCALAPPDATA")
+    launcherFolders := [A_WinDir]
+    if localFolder != ""
+        launcherFolders.Push(localFolder "\Programs\Python\Launcher", localFolder "\Microsoft\WindowsApps")
+    pathFolders := []
+    for _, rawFolder in StrSplit(EnvGet("PATH"), ";") {
+        folder := Trim(rawFolder, '"' Chr(9) " ")
+        if RegExMatch(folder, "i)^(?:[a-z]:\\|\\\\)") {
+            pathFolders.Push(folder)
+            launcherFolders.Push(folder)
+        }
+    }
+    for _, folder in launcherFolders {
+        candidate := folder "\pyw.exe"
+        if FileExist(candidate)
+            return {path: candidate, flags: " -3"}
+    }
+    roots := [A_ProgramFiles]
+    if localFolder != ""
+        roots.InsertAt(1, localFolder "\Programs\Python")
+    newest := 0
+    executable := ""
+    for _, folder in roots {
+        Loop Files folder "\Python3*", "D" {
+            if !RegExMatch(A_LoopFileName, "^Python3(\d+)(?:[-.].*)?$", &version)
+                continue
+            minor := Integer(version[1])
+            candidate := A_LoopFileFullPath "\pythonw.exe"
+            if minor >= 10 && minor > newest && FileExist(candidate) {
+                newest := minor
+                executable := candidate
+            }
+        }
+    }
+    if executable != ""
+        return {path: executable, flags: ""}
+    if localFolder != "" {
+        ; Package-specific aliases work even without WindowsApps on PATH.
+        Loop Files localFolder "\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.*_*", "D" {
+            candidate := A_LoopFileFullPath "\pythonw.exe"
+            if RegExMatch(A_LoopFileName, "^PythonSoftwareFoundation\.Python\.3\.(\d+)_", &version)
+                && Integer(version[1]) >= 10 && FileExist(candidate)
+                return {path: candidate, flags: ""}
+        }
+    }
+    for _, folder in pathFolders {
+        if RegExMatch(RTrim(folder, "\"), "i)\\Microsoft\\WindowsApps$")
+            continue
+        candidate := folder "\pythonw.exe"
+        if FileExist(candidate)
+            return {path: candidate, flags: ""}
+    }
+    return 0
 }
 
 ShowSetup(notice := "", *) {

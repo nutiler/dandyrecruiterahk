@@ -1,0 +1,21 @@
+{
+  "assets": {
+    "DandyRecruiter-Guild-Relay-1.1.4.zip": "9a2b41ce0c86a1b6588f2fc77a5ea4afec9a68e2a985cf64a5eec96d7b07ef4a",
+    "DandyRecruiterHelper.ahk": "2f1e15ae8263c956f5b901ea7572a1fe9eef973ff48ed62d0db91df0f8135cfa"
+  },
+  "sources": {
+    ".github/scripts/release.py": "8e07ca1dfdeeb864208b53d6f7e78b74d889f72713acd481872ba60d72388679",
+    ".github/workflows/release.yml": "2942d967e4f9aa7f10b180a9bf4c3dd254d665c977356f12362982ba8b8fc4cf",
+    "DandyGuildRelay/DandyGuildRelay.lua": "0bb00ea95406fd5716e2b945f3d8ab6d8f93ac7db8463fe43093fd46077b9d19",
+    "DandyGuildRelay/DandyGuildRelay.toc": "50838ebde826d23835db5791d611950f3ae77a9a9aab9fd3962f29cd0c11c54b",
+    "DandyGuildRelay/modules/interface/LiveRelay.lua": "1856660d20065c705d257370681fe9893fe21b60aa251628d98169cfe2bba600",
+    "DandyGuildRelay/modules/shared/ChatMessages.lua": "9bebb7157a59382a990110e779cd80e8dce7ee2d06eb3ea44165f187d0a744f1",
+    "DandyRecruiterHelper.ahk": "2f1e15ae8263c956f5b901ea7572a1fe9eef973ff48ed62d0db91df0f8135cfa",
+    "LICENSE": "ec0451db15b824e5ee77f2f3aa014cc66937cbfcc5353cec5bf90377eccd9f06",
+    "README.md": "48fdf2fc63f2903ea5013a0afd726c892c670fd01f2cd09461c6bae0cb7579e0",
+    "guild_relay_app.py": "ab3cf22180b5120aed882ebd914e31495b2b8f655352d30c948a88e52e2e096c",
+    "guild_relay_worker.py": "173925db888838973306bf285911fe480fdd452d6d2405a6ea25fb7746fe196c",
+    "send_history.py": "f6cb2ae6d01b2431b5bf1119214468dbc1b4c464d615ebdc07b55d035622cd24"
+  },
+  "version": "1.1.4"
+}
